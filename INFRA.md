@@ -1,5 +1,8 @@
 # Braindump — Infrastructure
 
+> This is the plan for hosting Braindump. Nothing here is deployed yet. Storage, email, Sentry, the
+> GitHub Actions workflows and rate limiting are not set up.
+
 ## Architecture Overview
 
 ```
@@ -67,13 +70,13 @@ npx prisma migrate dev --name init
 # Push to DB (dev)
 npx prisma db push
 
-# Deploy migration (prod)
+# Deploy migration (prod). First remove prisma/migrations/ from .gitignore and commit the migrations.
 npx prisma migrate deploy
 ```
 
 ### Supabase Features Used
 - **PostgreSQL**: Primary database
-- **Row Level Security (RLS)**: Data isolation per user
+- **Row Level Security (RLS)**: Closes the public Supabase API (see Security); the app itself checks who owns what
 - **Storage**: File storage for thumbnails/favicons
 - **Realtime**: Future real-time collaboration
 - **Auth**: Alternative to Auth.js (if we switch)
@@ -98,7 +101,7 @@ vercel alias set <deploy-url> app.braindump.app
 
 ### Environment Variables
 ```env
-# .env.local (local)
+# .env (local; Prisma does not read .env.local)
 DATABASE_URL=postgresql://...
 AUTH_SECRET=...
 AUTH_GOOGLE_ID=...
@@ -111,7 +114,6 @@ S3_REGION=us-east-1
 S3_ACCESS_KEY=...
 S3_SECRET_KEY=...
 RESEND_API_KEY=...
-SENTRY_DSN=...
 OPENAI_API_KEY=...
 ```
 
@@ -225,6 +227,8 @@ await resend.emails.send({
 ---
 
 ## Sentry (Monitoring)
+
+Not installed. To add it:
 
 ```bash
 # Install
@@ -353,40 +357,28 @@ hello.braindump.app   CNAME    cname.resend.com
 
 ## Security
 
-### Row Level Security (RLS) Policies
+### Row Level Security (RLS)
+
+The app connects with Prisma and Auth.js, not Supabase Auth, so `auth.uid()` policies do not apply. The API checks the login and the owner itself.
+
+Supabase also offers a public API to the same tables. On Supabase, turn RLS on for every table and add no policies, which closes that API. Prisma keeps working because it connects as the tables' owner.
+
 ```sql
--- Enable RLS on all tables
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE verification_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tags ENABLE ROW LEVEL SECURITY;
+ALTER TABLE link_tags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE collections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE collection_links ENABLE ROW LEVEL SECURITY;
-ALTER TABLE link_tags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE backlinks ENABLE ROW LEVEL SECURITY;
-
--- Links: users can only see their own
-CREATE POLICY "Users can see own links"
-  ON links FOR ALL
-  USING (auth.uid() = user_id);
-
--- Tags: users can only see their own
-CREATE POLICY "Users can see own tags"
-  ON tags FOR ALL
-  USING (auth.uid() = user_id);
-
--- Notes: users can only see their own
-CREATE POLICY "Users can see own notes"
-  ON notes FOR ALL
-  USING (auth.uid() = user_id);
-
--- Collections: public or owner
-CREATE POLICY "Public collections viewable"
-  ON collections FOR SELECT
-  USING (is_public = true OR auth.uid() = user_id);
 ```
 
 ### Secrets Management
-- Never commit `.env.local` or `prisma/.env`
+- Never commit `.env` or `prisma/.env`
 - Use Vercel dashboard for production secrets
 - Use GitHub Secrets for CI/CD
 - Rotate keys quarterly

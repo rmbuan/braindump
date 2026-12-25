@@ -40,14 +40,14 @@ A SaaS for dumping URLs into a personal knowledge graph. Capture links, auto-ext
 
 | Layer | Choice | Why |
 |-------|--------|-----|
-| **Framework** | Next.js 14+ (App Router) | Full-stack React, SSR/SSG, API routes, huge ecosystem |
+| **Framework** | Next.js 15 (App Router) | Full-stack React, SSR/SSG, API routes, huge ecosystem |
 | **Language** | TypeScript | Type safety across frontend + backend |
 | **Styling** | Tailwind CSS + shadcn/ui | Rapid UI development, accessible components |
 | **Database** | PostgreSQL (Supabase) | Relational data, full-text search, JSONB for flexibility |
 | **ORM** | Prisma | Type-safe queries, migrations, great DX |
 | **API Layer** | tRPC | End-to-end type safety, no schema files |
 | **Auth** | Auth.js (NextAuth) v5 | Open-source, OAuth providers, session management |
-| **Graph Viz** | React Flow + D3 force simulation | Interactive node graphs, customizable |
+| **Graph Viz** | D3 force simulation | Interactive node graphs, customizable |
 | **Link Preview** | @next/third-parties + custom scraper | OG tags, metadata extraction |
 | **Storage** | AWS S3 / Cloudflare R2 | Thumbnails, favicons, future file uploads |
 | **Search** | PostgreSQL full-text search (fts) | Simple, fast, no extra infra for MVP |
