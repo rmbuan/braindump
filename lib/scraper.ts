@@ -1,4 +1,5 @@
 import { DomUtils, parseDocument } from "htmlparser2";
+import { fetchPublicPage } from "./safe-fetch";
 
 export interface LinkMetadata {
   title: string;
@@ -11,19 +12,7 @@ export interface LinkMetadata {
 }
 
 export async function fetchLinkMetadata(url: string): Promise<LinkMetadata> {
-  const response = await fetch(url, {
-    headers: {
-      "User-Agent": "Braindump/1.0 (https://braindump.app)",
-      Accept: "text/html,application/xhtml+xml",
-    },
-    signal: AbortSignal.timeout(10000),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch URL: ${response.status}`);
-  }
-
-  const html = await response.text();
+  const { html, url: finalUrl } = await fetchPublicPage(url);
   const domain = new URL(url).hostname.replace("www.", "");
 
   const doc = parseDocument(html);
@@ -45,8 +34,8 @@ export async function fetchLinkMetadata(url: string): Promise<LinkMetadata> {
   // Extract favicon
   const icon = byTag("link").find((l) => /^(shortcut )?icon$/i.test(l.attribs.rel ?? ""));
   let faviconUrl = `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
-  if (icon?.attribs.href && URL.canParse(icon.attribs.href, response.url || url)) {
-    faviconUrl = new URL(icon.attribs.href, response.url || url).href;
+  if (icon?.attribs.href && URL.canParse(icon.attribs.href, finalUrl)) {
+    faviconUrl = new URL(icon.attribs.href, finalUrl).href;
   }
 
   // Extract the visible text

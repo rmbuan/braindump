@@ -94,7 +94,9 @@ export const linkRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       // Fetch metadata
-      const metadata = await fetchLinkMetadata(input.url);
+      const metadata = await fetchLinkMetadata(input.url).catch(() => {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Could not read that address" });
+      });
 
       // Allow title override
       if (input.title) metadata.title = input.title;

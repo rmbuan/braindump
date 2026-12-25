@@ -2,7 +2,7 @@ import type { Config } from "jest";
 import nextJest from "next/jest.js";
 
 const config: Config = {
-  testEnvironment: "jsdom",
+  testEnvironment: "node",
   setupFilesAfterEnv: ["@testing-library/jest-dom"],
   testPathIgnorePatterns: ["<rootDir>/tests/e2e/"],
   moduleNameMapper: {
