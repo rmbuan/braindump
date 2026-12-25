@@ -205,8 +205,15 @@ export const linkRouter = router({
       })
     )
     .mutation(async ({ input }) => {
+      const session = await getServerSession(auth);
+      if (!session?.user?.id) throw new Error("Unauthorized");
+
       await prisma.linkTag.deleteMany({
-        where: { linkId: input.linkId, tagId: input.tagId },
+        where: {
+          linkId: input.linkId,
+          tagId: input.tagId,
+          link: { userId: session.user.id },
+        },
       });
       return { success: true };
     }),
@@ -244,10 +251,14 @@ export const linkRouter = router({
       })
     )
     .mutation(async ({ input }) => {
+      const session = await getServerSession(auth);
+      if (!session?.user?.id) throw new Error("Unauthorized");
+
       await prisma.backlink.deleteMany({
         where: {
           fromLinkId: input.fromLinkId,
           toLinkId: input.toLinkId,
+          fromLink: { userId: session.user.id },
         },
       });
       return { success: true };

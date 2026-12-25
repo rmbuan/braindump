@@ -108,10 +108,14 @@ export const collectionRouter = router({
       })
     )
     .mutation(async ({ input }) => {
+      const session = await getServerSession(auth);
+      if (!session?.user?.id) throw new Error("Unauthorized");
+
       await prisma.collectionLink.deleteMany({
         where: {
           collectionId: input.collectionId,
           linkId: input.linkId,
+          collection: { userId: session.user.id },
         },
       });
       return { success: true };
