@@ -49,8 +49,8 @@ cd braindump
 npm install
 
 # Set up environment variables
-cp .env.example .env.local
-# Edit .env.local with your credentials
+cp .env.example .env
+# Edit .env with your credentials
 
 # Start local Supabase
 npx supabase start

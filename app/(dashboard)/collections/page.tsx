@@ -1,12 +1,11 @@
 "use client";
 
-import { useTRPC } from "@trpc/react-query";
+import { trpc } from "@/lib/trpc/react";
 import { CollectionCard } from "@/components/collection-card";
 import { CollectionCreate } from "@/components/collection-create";
 import { Folder } from "lucide-react";
 
 export default function CollectionsPage() {
-  const trpc = useTRPC();
 
   const { data: collections, isLoading } = trpc.collections.list.useQuery();
 

@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
-import { useTRPC } from "@trpc/react-query";
+import { trpc } from "@/lib/trpc/react";
 import { ExternalLink, Tag, Plus, X, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -25,7 +25,6 @@ interface LinkCardProps {
 }
 
 export function LinkCard({ link, compact }: LinkCardProps) {
-  const trpc = useTRPC();
   const [addingTag, setAddingTag] = useState(false);
   const [newTag, setNewTag] = useState("");
 

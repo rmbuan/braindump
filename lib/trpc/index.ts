@@ -1,6 +1,6 @@
-import { router } from "../trpc";
-import { linkRouter } from "./link";
-import { collectionRouter } from "./collection";
+import { router } from "./init";
+import { linkRouter } from "./routers/link";
+import { collectionRouter } from "./routers/collection";
 
 export const appRouter = router({
   links: linkRouter,

@@ -1,7 +1,3 @@
-import { toast as sonnerToast } from "sonner";
+"use client";
 
-export function Toaster() {
-  return null;
-}
-
-export const toast = sonnerToast;
+export { Toaster, toast } from "sonner";

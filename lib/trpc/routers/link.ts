@@ -1,12 +1,18 @@
-import { publicProcedure, router } from "../trpc";
+import { TRPCError } from "@trpc/server";
+import { protectedProcedure, router } from "../init";
 import { z } from "zod";
 import prisma from "@/lib/db";
 import { fetchLinkMetadata } from "@/lib/scraper";
-import { getServerSession } from "next-auth";
-import { auth } from "@/lib/auth";
+
+/** Throws unless every one of these links belongs to the user. */
+export async function requireOwnLinks(userId: string, ids: string[]) {
+  const unique = [...new Set(ids)];
+  const owned = await prisma.link.count({ where: { id: { in: unique }, userId } });
+  if (owned !== unique.length) throw new TRPCError({ code: "NOT_FOUND", message: "Link not found" });
+}
 
 export const linkRouter = router({
-  list: publicProcedure
+  list: protectedProcedure
     .input(
       z.object({
         page: z.number().default(1),
@@ -18,11 +24,8 @@ export const linkRouter = router({
         sortOrder: z.enum(["asc", "desc"]).default("desc"),
       })
     )
-    .query(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
-
-      const where: any = { userId: session.user.id };
+    .query(async ({ ctx, input }) => {
+      const where: any = { userId: ctx.userId };
 
       if (input.search) {
         where.OR = [
@@ -64,12 +67,9 @@ export const linkRouter = router({
       };
     }),
 
-  get: publicProcedure.input(z.string().uuid()).query(async ({ input }) => {
-    const session = await getServerSession(auth);
-    if (!session?.user?.id) throw new Error("Unauthorized");
-
+  get: protectedProcedure.input(z.string().uuid()).query(async ({ ctx, input }) => {
     const link = await prisma.link.findFirst({
-      where: { id: input, userId: session.user.id },
+      where: { id: input, userId: ctx.userId },
       include: {
         tags: { include: { tag: true } },
         notes: true,
@@ -79,11 +79,11 @@ export const linkRouter = router({
       },
     });
 
-    if (!link) throw new Error("Link not found");
+    if (!link) throw new TRPCError({ code: "NOT_FOUND", message: "Link not found" });
     return link;
   }),
 
-  create: publicProcedure
+  create: protectedProcedure
     .input(
       z.object({
         url: z.string().url(),
@@ -92,12 +92,9 @@ export const linkRouter = router({
         tagNames: z.array(z.string()).default([]),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
-
+    .mutation(async ({ ctx, input }) => {
       // Fetch metadata
-      let metadata = await fetchLinkMetadata(input.url);
+      const metadata = await fetchLinkMetadata(input.url);
 
       // Allow title override
       if (input.title) metadata.title = input.title;
@@ -107,9 +104,9 @@ export const linkRouter = router({
       const tags = await Promise.all(
         input.tagNames.map((name) =>
           prisma.tag.upsert({
-            where: { name_userId: { name, userId: session.user.id } },
+            where: { name_userId: { name, userId: ctx.userId } },
             update: {},
-            create: { name, userId: session.user.id },
+            create: { name, userId: ctx.userId },
           })
         )
       );
@@ -117,7 +114,7 @@ export const linkRouter = router({
       // Create link
       const link = await prisma.link.create({
         data: {
-          userId: session.user.id,
+          userId: ctx.userId,
           url: input.url,
           title: metadata.title,
           description: metadata.description,
@@ -138,7 +135,7 @@ export const linkRouter = router({
       return link;
     }),
 
-  update: publicProcedure
+  update: protectedProcedure
     .input(
       z.object({
         id: z.string().uuid(),
@@ -146,12 +143,9 @@ export const linkRouter = router({
         description: z.string().optional(),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
-
+    .mutation(async ({ ctx, input }) => {
       return prisma.link.update({
-        where: { id: input.id, userId: session.user.id },
+        where: { id: input.id, userId: ctx.userId },
         data: {
           title: input.title,
           description: input.description,
@@ -162,32 +156,28 @@ export const linkRouter = router({
       });
     }),
 
-  delete: publicProcedure.input(z.string().uuid()).mutation(async ({ input }) => {
-    const session = await getServerSession(auth);
-    if (!session?.user?.id) throw new Error("Unauthorized");
-
+  delete: protectedProcedure.input(z.string().uuid()).mutation(async ({ ctx, input }) => {
     await prisma.link.delete({
-      where: { id: input, userId: session.user.id },
+      where: { id: input, userId: ctx.userId },
     });
 
     return { success: true };
   }),
 
-  addTag: publicProcedure
+  addTag: protectedProcedure
     .input(
       z.object({
         linkId: z.string().uuid(),
         tagName: z.string(),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
+    .mutation(async ({ ctx, input }) => {
+      await requireOwnLinks(ctx.userId, [input.linkId]);
 
       const tag = await prisma.tag.upsert({
-        where: { name_userId: { name: input.tagName, userId: session.user.id } },
+        where: { name_userId: { name: input.tagName, userId: ctx.userId } },
         update: {},
-        create: { name: input.tagName, userId: session.user.id },
+        create: { name: input.tagName, userId: ctx.userId },
       });
 
       await prisma.linkTag.create({
@@ -197,28 +187,25 @@ export const linkRouter = router({
       return tag;
     }),
 
-  removeTag: publicProcedure
+  removeTag: protectedProcedure
     .input(
       z.object({
         linkId: z.string().uuid(),
         tagId: z.string().uuid(),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
-
+    .mutation(async ({ ctx, input }) => {
       await prisma.linkTag.deleteMany({
         where: {
           linkId: input.linkId,
           tagId: input.tagId,
-          link: { userId: session.user.id },
+          link: { userId: ctx.userId },
         },
       });
       return { success: true };
     }),
 
-  addBacklink: publicProcedure
+  addBacklink: protectedProcedure
     .input(
       z.object({
         fromLinkId: z.string().uuid(),
@@ -226,9 +213,8 @@ export const linkRouter = router({
         note: z.string().optional(),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
+    .mutation(async ({ ctx, input }) => {
+      await requireOwnLinks(ctx.userId, [input.fromLinkId, input.toLinkId]);
 
       return prisma.backlink.create({
         data: {
@@ -243,33 +229,27 @@ export const linkRouter = router({
       });
     }),
 
-  removeBacklink: publicProcedure
+  removeBacklink: protectedProcedure
     .input(
       z.object({
         fromLinkId: z.string().uuid(),
         toLinkId: z.string().uuid(),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
-
+    .mutation(async ({ ctx, input }) => {
       await prisma.backlink.deleteMany({
         where: {
           fromLinkId: input.fromLinkId,
           toLinkId: input.toLinkId,
-          fromLink: { userId: session.user.id },
+          fromLink: { userId: ctx.userId },
         },
       });
       return { success: true };
     }),
 
-  graphData: publicProcedure.query(async () => {
-    const session = await getServerSession(auth);
-    if (!session?.user?.id) throw new Error("Unauthorized");
-
+  graphData: protectedProcedure.query(async ({ ctx }) => {
     const links = await prisma.link.findMany({
-      where: { userId: session.user.id },
+      where: { userId: ctx.userId },
       take: 200,
       select: {
         id: true,
@@ -281,8 +261,8 @@ export const linkRouter = router({
 
     const backlinks = await prisma.backlink.findMany({
       where: {
-        fromLink: { userId: session.user.id },
-        toLink: { userId: session.user.id },
+        fromLink: { userId: ctx.userId },
+        toLink: { userId: ctx.userId },
       },
       select: { fromLinkId: true, toLinkId: true },
     });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTRPC } from "@trpc/react-query";
+import { trpc } from "@/lib/trpc/react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LinkCard } from "@/components/link-card";
@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Plus, Search, Loader2 } from "lucide-react";
 
 export default function LinksPage() {
-  const trpc = useTRPC();
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");

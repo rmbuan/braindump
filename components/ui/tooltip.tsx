@@ -1,12 +1,15 @@
+"use client";
+
 import * as React from "react";
+import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/utils";
 
 function TooltipProvider({
   delayDuration = 0,
   ...props
-}: React.ComponentProps<typeof import("@radix-ui/react-tooltip").TooltipProvider>) {
+}: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
   return (
-    <import("@radix-ui/react-tooltip").TooltipProvider
+    <TooltipPrimitive.Provider
       data-slot="tooltip-provider"
       delayDuration={delayDuration}
       {...props}
@@ -14,15 +17,15 @@ function TooltipProvider({
   );
 }
 
-function Tooltip({ ...props }: React.ComponentProps<typeof import("@radix-ui/react-tooltip").Tooltip>) {
+function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
   return (
-    <import("@radix-ui/react-tooltip").Tooltip data-slot="tooltip" {...props} />
+    <TooltipPrimitive.Root data-slot="tooltip" {...props} />
   );
 }
 
-function TooltipTrigger({ ...props }: React.ComponentProps<typeof import("@radix-ui/react-tooltip").TooltipTrigger>) {
+function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
   return (
-    <import("@radix-ui/react-tooltip").TooltipTrigger data-slot="tooltip-trigger" {...props} />
+    <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
   );
 }
 
@@ -30,10 +33,10 @@ function TooltipContent({
   className,
   sideOffset = 0,
   ...props
-}: React.ComponentProps<typeof import("@radix-ui/react-tooltip").TooltipContent>) {
+}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
   return (
-    <import("@radix-ui/react-tooltip").TooltipPortal>
-      <import("@radix-ui/react-tooltip").TooltipContent
+    <TooltipPrimitive.Portal>
+      <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
@@ -42,7 +45,7 @@ function TooltipContent({
         )}
         {...props}
       />
-    </import("@radix-ui/react-tooltip").TooltipPortal>
+    </TooltipPrimitive.Portal>
   );
 }
 

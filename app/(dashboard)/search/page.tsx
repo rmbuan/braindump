@@ -1,15 +1,20 @@
 "use client";
 
-import { useTRPC } from "@trpc/react-query";
-import { useState } from "react";
+import { trpc } from "@/lib/trpc/react";
+import { useEffect, useState } from "react";
 import { LinkCard } from "@/components/link-card";
 import { Input } from "@/components/ui/input";
 import { Search, Loader2 } from "lucide-react";
 
 export default function SearchPage() {
-  const trpc = useTRPC();
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+
+  // Search once typing pauses.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   const { data, isLoading, isFetching } = trpc.links.list.useQuery(
     { search: debouncedQuery, page: 1, limit: 20 },

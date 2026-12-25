@@ -1,15 +1,13 @@
-import { initTRPC } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { appRouter } from "@/lib/trpc";
-import { auth } from "@/lib/auth";
-import type { NextRequest } from "next/server";
+import { createContext } from "@/lib/trpc/init";
 
-const handler = (req: NextRequest) =>
+const handler = (req: Request) =>
   fetchRequestHandler({
     endpoint: "/api/trpc",
     req,
     router: appRouter,
-    createContext: () => ({ session: auth() }),
+    createContext,
     onError: ({ error }) => {
       console.error("tRPC error:", error);
     },

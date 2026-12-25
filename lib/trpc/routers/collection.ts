@@ -1,33 +1,27 @@
-import { publicProcedure, router } from "../trpc";
+import { TRPCError } from "@trpc/server";
+import { protectedProcedure, router } from "../init";
 import { z } from "zod";
 import prisma from "@/lib/db";
-import { getServerSession } from "next-auth";
-import { auth } from "@/lib/auth";
+import { requireOwnLinks } from "./link";
 
 export const collectionRouter = router({
-  list: publicProcedure.query(async () => {
-    const session = await getServerSession(auth);
-    if (!session?.user?.id) throw new Error("Unauthorized");
-
+  list: protectedProcedure.query(async ({ ctx }) => {
     return prisma.collection.findMany({
       where: {
-        OR: [{ userId: session.user.id }, { isPublic: true }],
+        OR: [{ userId: ctx.userId }, { isPublic: true }],
       },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { links: true } } },
     });
   }),
 
-  get: publicProcedure
+  get: protectedProcedure
     .input(z.string().uuid())
-    .query(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
-
+    .query(async ({ ctx, input }) => {
       return prisma.collection.findFirst({
         where: {
           id: input,
-          OR: [{ userId: session.user.id }, { isPublic: true }],
+          OR: [{ userId: ctx.userId }, { isPublic: true }],
         },
         include: {
           links: {
@@ -37,7 +31,7 @@ export const collectionRouter = router({
       });
     }),
 
-  create: publicProcedure
+  create: protectedProcedure
     .input(
       z.object({
         name: z.string(),
@@ -45,16 +39,13 @@ export const collectionRouter = router({
         isPublic: z.boolean().default(false),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
-
+    .mutation(async ({ ctx, input }) => {
       return prisma.collection.create({
-        data: { ...input, userId: session.user.id },
+        data: { ...input, userId: ctx.userId },
       });
     }),
 
-  update: publicProcedure
+  update: protectedProcedure
     .input(
       z.object({
         id: z.string().uuid(),
@@ -63,59 +54,54 @@ export const collectionRouter = router({
         isPublic: z.boolean().optional(),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
-
+    .mutation(async ({ ctx, input }) => {
       return prisma.collection.update({
-        where: { id: input.id, userId: session.user.id },
+        where: { id: input.id, userId: ctx.userId },
         data: input,
       });
     }),
 
-  delete: publicProcedure.input(z.string().uuid()).mutation(async ({ input }) => {
-    const session = await getServerSession(auth);
-    if (!session?.user?.id) throw new Error("Unauthorized");
-
+  delete: protectedProcedure.input(z.string().uuid()).mutation(async ({ ctx, input }) => {
     await prisma.collection.delete({
-      where: { id: input, userId: session.user.id },
+      where: { id: input, userId: ctx.userId },
     });
 
     return { success: true };
   }),
 
-  addLink: publicProcedure
+  addLink: protectedProcedure
     .input(
       z.object({
         collectionId: z.string().uuid(),
         linkId: z.string().uuid(),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
+    .mutation(async ({ ctx, input }) => {
+      const collection = await prisma.collection.findFirst({
+        where: { id: input.collectionId, userId: ctx.userId },
+        select: { id: true },
+      });
+      if (!collection) throw new TRPCError({ code: "NOT_FOUND", message: "Collection not found" });
+      await requireOwnLinks(ctx.userId, [input.linkId]);
 
       return prisma.collectionLink.create({
         data: { ...input },
       });
     }),
 
-  removeLink: publicProcedure
+  removeLink: protectedProcedure
     .input(
       z.object({
         collectionId: z.string().uuid(),
         linkId: z.string().uuid(),
       })
     )
-    .mutation(async ({ input }) => {
-      const session = await getServerSession(auth);
-      if (!session?.user?.id) throw new Error("Unauthorized");
-
+    .mutation(async ({ ctx, input }) => {
       await prisma.collectionLink.deleteMany({
         where: {
           collectionId: input.collectionId,
           linkId: input.linkId,
-          collection: { userId: session.user.id },
+          collection: { userId: ctx.userId },
         },
       });
       return { success: true };

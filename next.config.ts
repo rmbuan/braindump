@@ -5,9 +5,6 @@ const nextConfig = {
       { protocol: "https", hostname: "**" },
     ],
   },
-  experimental: {
-    ppr: "incremental",
-  },
 };
 
 export default nextConfig;
