@@ -1,6 +1,5 @@
-import { DOMParser } from "domhandler";
-import { parse } from "htmlparser2";
-import { stripTags } from "dompurify";
+import { DomUtils, parseDocument } from "htmlparser2";
+import { fetchPublicPage } from "./safe-fetch";
 
 export interface LinkMetadata {
   title: string;
@@ -13,71 +12,35 @@ export interface LinkMetadata {
 }
 
 export async function fetchLinkMetadata(url: string): Promise<LinkMetadata> {
-  const response = await fetch(url, {
-    headers: {
-      "User-Agent": "Braindump/1.0 (https://braindump.app)",
-      Accept: "text/html,application/xhtml+xml",
-    },
-    signal: AbortSignal.timeout(10000),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch URL: ${response.status}`);
-  }
-
-  const html = await response.text();
+  const { html, url: finalUrl } = await fetchPublicPage(url);
   const domain = new URL(url).hostname.replace("www.", "");
 
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, "text/html");
+  const doc = parseDocument(html);
+  const byTag = (name: string) => DomUtils.getElementsByTagName(name, doc, true);
 
-  // Extract title
-  let title =
-    doc.querySelector("meta[property='og:title']")?.getAttribute("content") ||
-    doc.querySelector("title")?.textContent ||
-    url;
+  // Extract all meta tags (the first one wins)
+  const metadata: Record<string, string> = {};
+  for (const meta of byTag("meta")) {
+    const property = meta.attribs.property || meta.attribs.name;
+    const content = meta.attribs.content;
+    if (property && content && !(property in metadata)) metadata[property] = content;
+  }
 
-  // Extract description
-  let description =
-    doc.querySelector("meta[name='description']")?.getAttribute("content") ||
-    doc.querySelector("meta[property='og:description']")?.getAttribute("content") ||
-    "";
+  const titleEl = byTag("title")[0];
+  const title = metadata["og:title"] || (titleEl && DomUtils.textContent(titleEl)) || url;
+  const description = metadata["description"] || metadata["og:description"] || "";
+  const ogImageUrl = metadata["og:image"] || "";
 
   // Extract favicon
-  let faviconUrl = "";
-  const linkEl = doc.querySelector("link[rel='icon'], link[rel='shortcut icon']");
-  if (linkEl) {
-    let href = linkEl.getAttribute("href") || "";
-    if (href.startsWith("//")) {
-      href = "https:" + href;
-    } else if (href.startsWith("/")) {
-      href = `https://${domain}${href}`;
-    }
-    faviconUrl = href;
-  } else {
-    faviconUrl = `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
+  const icon = byTag("link").find((l) => /^(shortcut )?icon$/i.test(l.attribs.rel ?? ""));
+  let faviconUrl = `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
+  if (icon?.attribs.href && URL.canParse(icon.attribs.href, finalUrl)) {
+    faviconUrl = new URL(icon.attribs.href, finalUrl).href;
   }
 
-  // Extract OG image
-  let ogImageUrl =
-    doc.querySelector("meta[property='og:image']")?.getAttribute("content") || "";
-
-  // Extract all meta tags
-  const metadata: Record<string, string> = {};
-  doc.querySelectorAll("meta").forEach((meta) => {
-    const property = meta.getAttribute("property") || meta.getAttribute("name");
-    const content = meta.getAttribute("content");
-    if (property && content) {
-      metadata[property] = content;
-    }
-  });
-
-  // Extract text content
-  const body = doc.querySelector("body");
-  let content = "";
-  if (body) {
-    content = body.textContent?.replace(/\s+/g, " ").trim().slice(0, 10000) || "";
-  }
+  // Extract the visible text
+  const body = byTag("body")[0];
+  const content = body ? DomUtils.innerText(body).replace(/\s+/g, " ").trim().slice(0, 10000) : "";
 
   return {
     title: title.trim(),

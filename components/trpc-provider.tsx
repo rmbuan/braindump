@@ -1,22 +1,28 @@
 "use client";
 
-import { TRPCProvider as TRPCProviderInner } from "@trpc/react-query";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { httpBatchLink } from "@trpc/client";
 import { useState } from "react";
-import { trpc } from "@/lib/trpc/client";
-import type { AppRouter } from "@/lib/trpc";
+import superjson from "superjson";
+import { trpc } from "@/lib/trpc/react";
+
+function createQueryClient() {
+  // Reload what is on screen after every change, so new links and tags show up.
+  const client: QueryClient = new QueryClient({
+    mutationCache: new MutationCache({ onSuccess: () => client.invalidateQueries() }),
+  });
+  return client;
+}
 
 export function TRPCProvider({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(createQueryClient);
   const [trpcClient] = useState(() =>
-    trpc.client({
-      url: "/api/trpc",
-    })
+    trpc.createClient({ links: [httpBatchLink({ url: "/api/trpc", transformer: superjson })] })
   );
 
   return (
-    <TRPCProviderInner trpc={trpcClient} queryClient={queryClient}>
+    <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    </TRPCProviderInner>
+    </trpc.Provider>
   );
 }

@@ -1,23 +1,19 @@
 "use client";
 
-import { useTRPC } from "@trpc/react-query";
+import { trpc } from "@/lib/trpc/react";
 import { useRef, useEffect, useState } from "react";
 import * as d3 from "d3";
 
-interface GraphNode {
+interface GraphNode extends d3.SimulationNodeDatum {
   id: string;
   label: string;
-  domain: string;
+  domain: string | null;
   tags: string[];
 }
 
-interface GraphLink {
-  source: string;
-  target: string;
-}
+type GraphLink = d3.SimulationLinkDatum<GraphNode>;
 
 export default function GraphPage() {
-  const trpc = useTRPC();
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
@@ -41,7 +37,9 @@ export default function GraphPage() {
   useEffect(() => {
     if (!graphData || !svgRef.current) return;
 
-    const { nodes, links: linkData } = graphData;
+    // d3 adds positions to these objects, so give it copies of the cached data.
+    const nodes: GraphNode[] = graphData.nodes.map((n) => ({ ...n }));
+    const linkData: GraphLink[] = graphData.links.map((l) => ({ ...l }));
 
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
@@ -50,10 +48,10 @@ export default function GraphPage() {
     const height = dimensions.height;
 
     const simulation = d3
-      .forceSimulation(nodes as d3.SimulationNodeDatum[])
+      .forceSimulation(nodes)
       .force(
         "link",
-        d3.forceLink(linkData).id((d: any) => d.id).distance(100)
+        d3.forceLink(linkData).id((d) => (d as GraphNode).id).distance(100)
       )
       .force("charge", d3.forceManyBody().strength(-200))
       .force("center", d3.forceCenter(width / 2, height / 2))
@@ -69,13 +67,13 @@ export default function GraphPage() {
       .attr("stroke-width", 1.5);
 
     const node = svg
-      .selectAll(".node")
+      .selectAll<SVGGElement, GraphNode>(".node")
       .data(nodes)
       .join("g")
       .attr("class", "node")
       .call(
         d3
-          .drag()
+          .drag<SVGGElement, GraphNode>()
           .on("start", (event, d) => {
             d.fx = d.x;
             d.fy = d.y;
@@ -95,7 +93,7 @@ export default function GraphPage() {
           youtube: "#FF0000",
           default: "#7c3aed",
         };
-        return colors[d.domain?.toLowerCase()] || colors.default;
+        return colors[d.domain?.toLowerCase() ?? ""] || colors.default;
       })
       .attr("stroke", "#fff")
       .attr("stroke-width", 2);
@@ -119,7 +117,9 @@ export default function GraphPage() {
       node.attr("transform", (d: any) => `translate(${d.x},${d.y})`);
     });
 
-    return () => simulation.stop();
+    return () => {
+      simulation.stop();
+    };
   }, [graphData, dimensions]);
 
   return (

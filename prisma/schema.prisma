@@ -20,10 +20,8 @@ model User {
   notes         Note[]
   tags          Tag[]
   collections   Collection[]
-  linkTags      LinkTag[]
-  collectionsLinks CollectionLink[]
-  backlinksFrom Backlink[]  @relation("BacklinkFrom")
-  backlinksTo   Backlink[]  @relation("BacklinkTo")
+  accounts      Account[]
+  sessions      Session[]
 
   @@map("users")
 }
@@ -72,7 +70,7 @@ model VerificationToken {
 model Link {
   id            String      @id @default(uuid())
   userId        String
-  url           String      @unique
+  url           String
   title         String?
   description   String?
   faviconUrl    String?
@@ -90,10 +88,10 @@ model Link {
   backlinksFrom Backlink[]  @relation("LinkFrom")
   backlinksTo   Backlink[]  @relation("LinkTo")
 
+  @@unique([userId, url])
   @@index([userId])
   @@index([domain])
   @@index([createdAt])
-  @@searchIndex(title)
   @@map("links")
 }
 

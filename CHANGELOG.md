@@ -10,53 +10,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Planned
-- [ ] Link capture with auto metadata extraction
-- [ ] Knowledge graph visualization
-- [ ] Backlinking system
-- [ ] Tagging and collections
-- [ ] Full-text search
+- [ ] Buttons for connecting links, adding links to collections, and removing tags
+- [ ] Pages for a single link or collection
+- [ ] Notes
 - [ ] Import/Export (CSV/JSON)
-- [ ] Auth (email + OAuth)
-- [ ] Dark mode
+- [ ] Email login
+- [ ] Error tracking (Sentry)
+- [ ] CI/CD pipeline
 
----
-
-## [0.1.0] — TBD
-
-### Added
-- Project scaffolding
-- Next.js 14 + App Router setup
-- TypeScript configuration
-- Tailwind CSS + shadcn/ui
-- Prisma + PostgreSQL schema
-- Auth.js integration
-- Basic link capture flow
-- Link list view with search
-- React Flow graph component
-- Force-directed node layout
-- CSV import functionality
-- JSON export functionality
-- User authentication (email + Google/GitHub)
-- Collections/folders
-- Dark/light mode toggle
-- Row Level Security policies
-- CI/CD pipeline (lint, test, deploy)
-- Preview deployments for PRs
-- Sentry error tracking
-- Resend email integration
+### Security
+- Update Next.js from 14.2.15 to 15.5.31, which fixes the middleware login bypass (CVE-2025-29927) and later critical flaws
+- Require a login for every API procedure; three delete operations had no check
+- Check who owns links, tags and collections before connecting or removing them
+- Refuse private network addresses when reading a saved link
+- Turn off fetching images from any host through the Next.js image optimizer
+- Update or remove packages with known problems (`npm audit`: 41 to 0)
 
 ### Changed
--
+- A URL is unique per user, so two people can save the same link
+- Use the built-in Auth.js sign-in pages
+- Read database settings from `.env`, which git now ignores
+- Correct the documentation to match what the app does
 
 ### Fixed
--
+- Installing, building and signing in, none of which worked
+- The Prisma schema, which was not valid
+- Search, which never ran a search
+- Lists now refresh after a change
+
+### Removed
+- Sentry, which was installed but never set up
+- Unused packages, including `react-flow-renderer`
 
 ---
 
-## [0.0.1] — TBD
+## [0.1.0] — 2026-06-27
+
+Initial commit. It did not install or build; see Unreleased.
 
 ### Added
-- Project initialization
-- PLAN.md, INFRA.md, README.md
-- .gitignore
-- LICENSE
+- Next.js, TypeScript, Tailwind CSS and shadcn/ui setup
+- Prisma schema for PostgreSQL
+- Code for saving links, tags, collections, search and the graph
+- Dark/light mode toggle

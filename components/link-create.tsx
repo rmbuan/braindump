@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
-import { useTRPC } from "@trpc/react-query";
+import { trpc } from "@/lib/trpc/react";
 import { Plus, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -12,7 +12,6 @@ interface LinkCreateProps {
 }
 
 export function LinkCreate({ onCreated }: LinkCreateProps) {
-  const trpc = useTRPC();
   const [isOpen, setIsOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");

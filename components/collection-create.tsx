@@ -3,12 +3,11 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
-import { useTRPC } from "@trpc/react-query";
+import { trpc } from "@/lib/trpc/react";
 import { Plus, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 export function CollectionCreate({ onCreated }: { onCreated?: () => void }) {
-  const trpc = useTRPC();
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");

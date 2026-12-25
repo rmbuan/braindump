@@ -1,6 +1,5 @@
-module.exports = {
-  plugins: ["tailwindcss"],
-  future: {
-    hoverOnlyWhenSupported: true,
+export default {
+  plugins: {
+    tailwindcss: {},
   },
 };
